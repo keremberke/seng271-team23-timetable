@@ -1,0 +1,80 @@
+classDiagram
+    direction TB
+
+    class Main {
+        +main()
+        -printMenu()
+    }
+    class DataLoader {
+        -courses: ArrayList~Course~
+        -instructors: ArrayList~Instructor~
+        -rooms: ArrayList~Room~
+        -requests: ArrayList~SpecialRequest~
+        +loadAll(folder)
+    }
+    class Planner {
+        -plan: WeeklyPlan
+        +generate()
+        +checkHardConstraints(block, day, hour, room) String
+    }
+    class ReportWriter {
+        -plan: WeeklyPlan
+        +printYear(year)
+        +save(path)
+    }
+    class WeeklyPlan {
+        -blocks: ArrayList~Block~
+        +add(block)
+        +hasConflict(block, day, hour) boolean
+    }
+    class Course {
+        -code: String
+        -title: String
+        -year: int
+        -instructor: Instructor
+        -theoryHours: int
+        -labHours: int
+        -students: int
+        -blocks: ArrayList~Block~
+    }
+    class Block {
+        -course: Course
+        -type: char
+        -hours: int
+        -room: Room
+        -day: int
+        -startHour: int
+        +place(day, startHour, room)
+        +isPlaced() boolean
+    }
+    class Instructor {
+        -id: String
+        -name: String
+        -unavailable: boolean[][]
+        +isAvailable(day, hour) boolean
+    }
+    class Room {
+        -id: String
+        -type: String
+        -capacity: int
+        -unavailable: boolean[][]
+        +isAvailable(day, hour) boolean
+        +isSuitableFor(block) boolean
+    }
+    class SpecialRequest {
+        -course: Course
+        -type: String
+        -value: String
+        -mandatory: boolean
+    }
+
+    Main ..> DataLoader : uses
+    Main ..> Planner : uses
+    Main ..> ReportWriter : uses
+    Planner --> WeeklyPlan : fills
+    ReportWriter --> WeeklyPlan : reads
+    WeeklyPlan "1" o-- "*" Block : holds
+    Course "1" *-- "1..2" Block : has
+    Course "*" --> "1" Instructor : taught by
+    Block "*" --> "0..1" Room : placed in
+    SpecialRequest "*" --> "1" Course : for
