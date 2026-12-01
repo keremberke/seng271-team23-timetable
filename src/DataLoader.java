@@ -24,10 +24,10 @@ public class DataLoader {
         try (Scanner sc = new Scanner(new File(path))) {
             while (sc.hasNextLine()) {
                 String line = sc.nextLine();
-                String[] parts = line.split(";");
+                String[] parts = line.split(",", -1);
 
                 try {
-                    if ((parts.length != 2 && parts.length != 4)
+                    if (parts.length != 4
                             || parts[0].isBlank()
                             || parts[1].isBlank()) {
                         throw new IllegalArgumentException();
@@ -35,17 +35,8 @@ public class DataLoader {
 
                     Instructor instructor = new Instructor(parts[0], parts[1]);
 
-                    if (parts.length == 4) {
-                        int day = Integer.parseInt(parts[2]);
-                        int hour = Integer.parseInt(parts[3]);
-
-                        if (day < 0 || day > 4
-                                || hour < 9 || hour > 16) {
-                            throw new IllegalArgumentException();
-                        }
-
-                        instructor.unavailable[day][hour - 9] = true;
-                    }
+                    loadTime(parts[2], instructor.unavailable);
+                    loadTime(parts[3], instructor.preferred);
 
                     instructors.add(instructor);
 
@@ -61,6 +52,44 @@ public class DataLoader {
         }
     }
 
+    private void loadTime(String value, boolean[][] times) {
+        if (value.isBlank()) {
+            return;
+        }
+
+        String[] parts = value.split(" ");
+
+        if (parts.length != 2) {
+            throw new IllegalArgumentException();
+        }
+
+        int day = switch (parts[0]) {
+            case "MON" -> 0;
+            case "TUE" -> 1;
+            case "WED" -> 2;
+            case "THU" -> 3;
+            case "FRI" -> 4;
+            default -> throw new IllegalArgumentException();
+        };
+
+        String[] hours = parts[1].split("-");
+
+        if (hours.length != 2) {
+            throw new IllegalArgumentException();
+        }
+
+        int start = Integer.parseInt(hours[0]);
+        int end = Integer.parseInt(hours[1]);
+
+        if (start < 9 || end > 17 || start >= end) {
+            throw new IllegalArgumentException();
+        }
+
+        for (int hour = start; hour < end; hour++) {
+            times[day][hour - 9] = true;
+        }
+    }
+
     private void loadRooms(String path) {
         try (Scanner sc = new Scanner(new File(path))) {
             if (sc.hasNextLine()) {
@@ -69,10 +98,10 @@ public class DataLoader {
 
             while (sc.hasNextLine()) {
                 String line = sc.nextLine();
-                String[] parts = line.split(",");
+                String[] parts = line.split(",", -1);
 
                 try {
-                    if (parts.length != 3) {
+                    if (parts.length != 4) {
                         throw new IllegalArgumentException();
                     }
 
@@ -84,12 +113,16 @@ public class DataLoader {
                         throw new IllegalArgumentException();
                     }
 
-                    if (!type.equalsIgnoreCase("Theory")
-                            && !type.equalsIgnoreCase("Lab")) {
+                    if (!type.equalsIgnoreCase("Classroom")
+                            && !type.equalsIgnoreCase("Laboratory")) {
                         throw new IllegalArgumentException();
                     }
 
-                    rooms.add(new Room(id, type, capacity));
+                    Room room = new Room(id, type, capacity);
+
+                    loadTime(parts[3], room.unavailable);
+
+                    rooms.add(room);
 
                 } catch (IllegalArgumentException e) {
                     System.out.println("Invalid room record: " + line);
@@ -177,7 +210,7 @@ public class DataLoader {
         try (Scanner sc = new Scanner(new File(path))) {
             while (sc.hasNextLine()) {
                 String line = sc.nextLine();
-                String[] parts = line.split(";");
+                String[] parts = line.split(",", -1);
 
                 if (parts.length != 4) {
                     System.out.println("Invalid request: " + line);
@@ -191,13 +224,13 @@ public class DataLoader {
                     continue;
                 }
 
-                if (!parts[3].equalsIgnoreCase("true")
-                        && !parts[3].equalsIgnoreCase("false")) {
+                if (!parts[3].equals("MANDATORY")
+                        && !parts[3].equals("PREFERRED")) {
                     System.out.println("Invalid request: " + line);
                     continue;
                 }
 
-                boolean mandatory = Boolean.parseBoolean(parts[3]);
+                boolean mandatory = parts[3].equals("MANDATORY");
 
                 requests.add(new SpecialRequest(
                         course, parts[1], parts[2], mandatory));

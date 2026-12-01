@@ -1,5 +1,5 @@
-id,type,capacity
-A101,Theory,80
-A102,Theory,50
-B201,Lab,50
-B202,Lab,35
+id,type,capacity,unavailable
+A101,Classroom,80,
+A102,Classroom,50,
+B201,Laboratory,50,
+B202,Laboratory,35,MON 09-10
