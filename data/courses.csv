@@ -1,0 +1,7 @@
+code,title,year,instructor,theoryHours,labHours,students
+SENG101,Introduction to Software Engineering,1,I01,3,0,60
+SENG201,Data Structures,2,I02,3,2,45
+SENG206,Software Design,2,I03,3,0,50
+SENG271,Java Programming,2,I01,3,2,40
+SENG301,Software Architecture,3,I04,3,0,35
+SENG401,Software Testing,4,I05,2,2,30
