@@ -1,5 +1,5 @@
 I01;Dr. Yilmaz
-I02;Dr. Demir
+I02;Dr. Demir;0;9
 I03;Dr. Kaya
-I04;Dr. Sahin
+I04;Dr. Sahin;4;13
 I05;Dr. Aksoy

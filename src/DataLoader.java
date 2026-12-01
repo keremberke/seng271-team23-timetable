@@ -19,19 +19,39 @@ public class DataLoader {
         loadCourses(folder + "/courses.csv");
         loadRequests(folder + "/constraints.txt");
     }
+
     private void loadInstructors(String path) {
         try (Scanner sc = new Scanner(new File(path))) {
             while (sc.hasNextLine()) {
                 String line = sc.nextLine();
                 String[] parts = line.split(";");
 
-                if (parts.length != 2) {
-                    System.out.println("Invalid instructor record: " + line);
-                    continue;
-                }
+                try {
+                    if ((parts.length != 2 && parts.length != 4)
+                            || parts[0].isBlank()
+                            || parts[1].isBlank()) {
+                        throw new IllegalArgumentException();
+                    }
 
-                Instructor instructor = new Instructor(parts[0], parts[1]);
-                instructors.add(instructor);
+                    Instructor instructor = new Instructor(parts[0], parts[1]);
+
+                    if (parts.length == 4) {
+                        int day = Integer.parseInt(parts[2]);
+                        int hour = Integer.parseInt(parts[3]);
+
+                        if (day < 0 || day > 4
+                                || hour < 9 || hour > 16) {
+                            throw new IllegalArgumentException();
+                        }
+
+                        instructor.unavailable[day][hour - 9] = true;
+                    }
+
+                    instructors.add(instructor);
+
+                } catch (IllegalArgumentException e) {
+                    System.out.println("Invalid instructor record: " + line);
+                }
             }
 
             System.out.println(instructors.size() + " instructors loaded.");
@@ -40,9 +60,12 @@ public class DataLoader {
             System.out.println("Instructor file not found.");
         }
     }
-        private void loadRooms(String path) {
+
+    private void loadRooms(String path) {
         try (Scanner sc = new Scanner(new File(path))) {
-            sc.nextLine();
+            if (sc.hasNextLine()) {
+                sc.nextLine();
+            }
 
             while (sc.hasNextLine()) {
                 String line = sc.nextLine();
@@ -57,7 +80,12 @@ public class DataLoader {
                     String type = parts[1];
                     int capacity = Integer.parseInt(parts[2]);
 
-                    if (capacity <= 0) {
+                    if (capacity <= 0 || id.isBlank()) {
+                        throw new IllegalArgumentException();
+                    }
+
+                    if (!type.equalsIgnoreCase("Theory")
+                            && !type.equalsIgnoreCase("Lab")) {
                         throw new IllegalArgumentException();
                     }
 
@@ -74,7 +102,8 @@ public class DataLoader {
             System.out.println("Room file not found.");
         }
     }
-        private void loadCourses(String path) {
+
+    private void loadCourses(String path) {
         try (Scanner sc = new Scanner(new File(path))) {
             if (sc.hasNextLine()) {
                 sc.nextLine();
@@ -96,14 +125,13 @@ public class DataLoader {
                     }
 
                     Course course = new Course(
-                        parts[0],
-                        parts[1],
-                        Integer.parseInt(parts[2]),
-                        instructor,
-                        Integer.parseInt(parts[4]),
-                        Integer.parseInt(parts[5]),
-                        Integer.parseInt(parts[6])
-                    );
+                            parts[0],
+                            parts[1],
+                            Integer.parseInt(parts[2]),
+                            instructor,
+                            Integer.parseInt(parts[4]),
+                            Integer.parseInt(parts[5]),
+                            Integer.parseInt(parts[6]));
 
                     if (course.year < 1 || course.year > 4
                             || course.students <= 0
@@ -114,12 +142,12 @@ public class DataLoader {
 
                     if (course.theoryHours > 0) {
                         course.blocks.add(new Block(
-                            course, "Theory", course.theoryHours));
+                                course, "Theory", course.theoryHours));
                     }
 
                     if (course.labHours > 0) {
                         course.blocks.add(new Block(
-                            course, "Lab", course.labHours));
+                                course, "Lab", course.labHours));
                     }
 
                     courses.add(course);
@@ -144,7 +172,8 @@ public class DataLoader {
         }
         return null;
     }
-        private void loadRequests(String path) {
+
+    private void loadRequests(String path) {
         try (Scanner sc = new Scanner(new File(path))) {
             while (sc.hasNextLine()) {
                 String line = sc.nextLine();
@@ -171,7 +200,7 @@ public class DataLoader {
                 boolean mandatory = Boolean.parseBoolean(parts[3]);
 
                 requests.add(new SpecialRequest(
-                    course, parts[1], parts[2], mandatory));
+                        course, parts[1], parts[2], mandatory));
             }
 
             System.out.println(requests.size() + " requests loaded.");
