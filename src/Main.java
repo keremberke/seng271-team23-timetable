@@ -4,6 +4,7 @@ public class Main {
     public static void main(String[] args) {
         Scanner in = new Scanner(System.in);
         DataLoader loader = new DataLoader();
+        Planner planner = new Planner();
         int choice = -1;
         while (choice != 0) {
             printMenu();
@@ -16,7 +17,13 @@ public class Main {
             }
             switch (choice) {
                 case 1 -> loader.loadAll("data");
-                case 2 -> System.out.println("Generate timetable: not implemented yet.");
+                case 2 -> {
+                    if (loader.courses.isEmpty()) {
+                        System.out.println("Load input data first.");
+                    } else {
+                        planner.generate(loader);
+                    }
+                }
                 case 0 -> System.out.println("Goodbye.");
                 default -> System.out.println("Unknown option: " + choice);
             }
