@@ -1,0 +1,5 @@
+I01,Dr. Yilmaz,,
+I02,Dr. Demir,FRI 09-17,TUE 09-12
+I03,Dr. Kaya,,
+I04,Dr. Sahin,MON 13-15,
+I05,Dr. Aksoy,,
