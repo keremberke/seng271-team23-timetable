@@ -17,7 +17,7 @@ public class Planner {
                 String reason = "no suitable room for " + course.students + " students";
 
                 for (int day = 0; day < 5 && !block.isPlaced(); day++) {
-                    for (int hour = 9; hour < 17 && !block.isPlaced(); hour++) {
+                    for (int hour = 9; hour + block.hours <= 17 && !block.isPlaced(); hour++) {
                         for (Room room : data.rooms) {
                             String problem = checkHardConstraints(block, day, hour, room);
 
