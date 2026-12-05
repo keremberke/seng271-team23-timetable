@@ -3,6 +3,7 @@ import java.util.Scanner;
 public class Main {
     public static void main(String[] args) {
         Scanner in = new Scanner(System.in);
+        String folder = args.length > 0 ? args[0] : "data";
         DataLoader loader = new DataLoader();
         Planner planner = new Planner();
         int choice = -1;
@@ -16,7 +17,7 @@ public class Main {
                 continue;
             }
             switch (choice) {
-                case 1 -> loader.loadAll("data");
+                case 1 -> loader.loadAll(folder);
                 case 2 -> {
                     if (loader.courses.isEmpty()) {
                         System.out.println("Load input data first.");

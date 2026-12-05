@@ -8,3 +8,9 @@ Department Course Timetable Management System — SENG 271 Team 23
 javac -d out src/*.java
 java -cp out Main
 ```
+
+To use the second data set (with sessions that cannot be placed):
+
+```
+java -cp out Main data2
+```
