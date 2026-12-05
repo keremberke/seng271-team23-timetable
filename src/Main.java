@@ -23,6 +23,10 @@ public class Main {
                         System.out.println("Load input data first.");
                     } else {
                         planner.generate(loader);
+                        ReportWriter writer = new ReportWriter(planner.plan);
+                        for (int year = 1; year <= 4; year++) {
+                            writer.printYear(year);
+                        }
                     }
                 }
                 case 0 -> System.out.println("Goodbye.");
