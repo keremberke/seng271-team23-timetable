@@ -1,4 +1,6 @@
 public class Block {
+    static final String[] DAYS = {"Mon", "Tue", "Wed", "Thu", "Fri"};
+
     Course course;
     String type;
     int hours;
@@ -7,6 +9,9 @@ public class Block {
     int startHour = -1;
     boolean[][] fixedTime;
     Room fixedRoom;
+    boolean[][] preferredTime;
+    Room preferredRoom;
+    String problem;
 
     public Block(Course course, String type, int hours) {
         this.course = course;
@@ -22,5 +27,13 @@ public class Block {
 
     public boolean isPlaced() {
         return room != null;
+    }
+
+    public String name() {
+        return course.code + "-" + type.charAt(0);
+    }
+
+    public String time() {
+        return String.format("%s %02d:00-%02d:00", DAYS[day], startHour, startHour + hours);
     }
 }

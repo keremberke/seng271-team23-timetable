@@ -2,75 +2,103 @@ import java.util.ArrayList;
 
 public class Planner {
     WeeklyPlan plan = new WeeklyPlan();
+    ArrayList<Block> blocks = new ArrayList<>();
 
     public void generate(DataLoader data) {
-        String[] days = {"Mon", "Tue", "Wed", "Thu", "Fri"};
-        ArrayList<String> unplaced = new ArrayList<>();
         plan = new WeeklyPlan();
+        blocks = new ArrayList<>();
 
-        ArrayList<Block> order = new ArrayList<>();
         for (Course course : data.courses) {
             for (Block block : course.blocks) {
                 if (block.fixedTime != null) {
-                    order.add(block);
+                    blocks.add(block);
                 }
             }
         }
         for (Course course : data.courses) {
             for (Block block : course.blocks) {
                 if (block.fixedTime == null) {
-                    order.add(block);
+                    blocks.add(block);
                 }
             }
         }
 
         System.out.println("=== AUTOMATIC TIMETABLE GENERATION ===");
+        int unscheduled = 0;
+        int warnings = 0;
 
-        for (Block block : order) {
-            Course course = block.course;
+        for (Block block : blocks) {
             block.place(-1, -1, null);
-            String name = course.code + "-" + block.type.charAt(0);
-            String reason = "no suitable room for " + course.students + " students";
+            block.problem = search(block, data.rooms);
 
-            for (int day = 0; day < 5 && !block.isPlaced(); day++) {
-                for (int hour = 9; hour + block.hours <= 17 && !block.isPlaced(); hour++) {
-                    for (Room room : data.rooms) {
-                        String problem = checkHardConstraints(block, day, hour, room);
-
-                        if (problem == null) {
-                            block.place(day, hour, room);
-                            plan.add(block);
-                            break;
-                        }
-
-                        if (room.isSuitableFor(block) && followsRequest(block, day, hour, room)) {
-                            reason = problem;
-                        }
-                    }
-                }
+            if (!block.isPlaced()) {
+                System.out.printf("  [FAIL] %-10s %s%n", block.name(), block.problem);
+                unscheduled++;
+                continue;
             }
 
-            if (block.isPlaced()) {
-                System.out.printf("  [OK]   %-10s %s %02d:00-%02d:00  %s%n", name,
-                        days[block.day], block.startHour,
-                        block.startHour + block.hours, block.room.id);
-            } else {
-                System.out.printf("  [FAIL] %-10s %s%n", name, reason);
-                unplaced.add(name + " (year " + course.year + ", " + block.hours + " h): " + reason);
+            System.out.printf("  [OK]   %-10s %s  %s%n", block.name(), block.time(), block.room.id);
+            ArrayList<String> soft = softProblems(block, block.day, block.startHour, block.room);
+            block.problem = soft.isEmpty() ? null : String.join(", ", soft);
+
+            if (block.problem != null) {
+                System.out.printf("  [WARN] %-10s %s%n", block.name(), block.problem);
+                warnings++;
             }
         }
 
         System.out.println("--------------------------------------------------");
         System.out.println("SUMMARY  Scheduled: " + plan.blocks.size()
-                + " | Unscheduled: " + unplaced.size());
+                + " | Unscheduled: " + unscheduled + " | Warnings: " + warnings);
         System.out.println("--------------------------------------------------");
 
-        if (!unplaced.isEmpty()) {
+        if (unscheduled > 0) {
             System.out.println("=== UNSCHEDULED SESSIONS ===");
-            for (String line : unplaced) {
-                System.out.println("  " + line);
+            for (Block block : blocks) {
+                if (!block.isPlaced()) {
+                    System.out.println("  " + block.name() + " (year " + block.course.year
+                            + ", " + block.hours + " h): " + block.problem);
+                }
             }
         }
+    }
+
+    private String search(Block block, ArrayList<Room> rooms) {
+        String reason = "no suitable room for " + block.course.students + " students";
+        int bestDay = -1;
+        int bestHour = -1;
+        Room bestRoom = null;
+        int bestCount = Integer.MAX_VALUE;
+
+        for (int day = 0; day < 5; day++) {
+            for (int hour = 9; hour + block.hours <= 17; hour++) {
+                for (Room room : rooms) {
+                    String problem = checkHardConstraints(block, day, hour, room);
+
+                    if (problem == null) {
+                        int count = softProblems(block, day, hour, room).size();
+
+                        if (count < bestCount) {
+                            bestDay = day;
+                            bestHour = hour;
+                            bestRoom = room;
+                            bestCount = count;
+                        }
+                    } else if (room.isSuitableFor(block)
+                            && followsRequest(block, block.fixedTime, block.fixedRoom, day, hour, room)) {
+                        reason = problem;
+                    }
+                }
+            }
+        }
+
+        if (bestRoom == null) {
+            return reason;
+        }
+
+        block.place(bestDay, bestHour, bestRoom);
+        plan.add(block);
+        return null;
     }
 
     public String checkHardConstraints(Block block, int day, int hour, Room room) {
@@ -78,7 +106,7 @@ public class Planner {
             return "HC-04 outside working hours";
         }
 
-        if (!followsRequest(block, day, hour, room)) {
+        if (!followsRequest(block, block.fixedTime, block.fixedRoom, day, hour, room)) {
             return "HC-08 " + block.course.code + " has a fixed time or room";
         }
 
@@ -99,17 +127,43 @@ public class Planner {
         return plan.hasConflict(block, day, hour, room);
     }
 
-    private boolean followsRequest(Block block, int day, int hour, Room room) {
-        if (block.fixedRoom != null && room != block.fixedRoom) {
+    public ArrayList<String> softProblems(Block block, int day, int hour, Room room) {
+        ArrayList<String> problems = new ArrayList<>();
+        Course course = block.course;
+        Block theory = course.blocks.get(0);
+
+        if (block != theory && theory.isPlaced() && !course.labBeforeTheory
+                && (day < theory.day
+                || day == theory.day && hour < theory.startHour + theory.hours)) {
+            problems.add("SC-01 lab is before the theory session");
+        }
+
+        if (!followsRequest(block, block.preferredTime, block.preferredRoom, day, hour, room)) {
+            problems.add("preferred time or room of " + course.code + " is not used");
+        }
+
+        for (int h = hour; h < hour + block.hours; h++) {
+            if (!course.instructor.isPreferred(day, h)) {
+                problems.add("SC-02 " + course.instructor.name + " prefers other hours");
+                break;
+            }
+        }
+
+        return problems;
+    }
+
+    private boolean followsRequest(Block block, boolean[][] time, Room wanted,
+                                   int day, int hour, Room room) {
+        if (wanted != null && room != wanted) {
             return false;
         }
 
-        if (block.fixedTime == null) {
+        if (time == null) {
             return true;
         }
 
         for (int h = hour; h < hour + block.hours; h++) {
-            if (!block.fixedTime[day][h - 9]) {
+            if (!time[day][h - 9]) {
                 return false;
             }
         }

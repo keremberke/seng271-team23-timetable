@@ -8,6 +8,7 @@ public class Course {
     int theoryHours;
     int labHours;
     int students;
+    boolean labBeforeTheory;
     ArrayList<Block> blocks = new ArrayList<>();
 
     public Course(String code, String title, int year,

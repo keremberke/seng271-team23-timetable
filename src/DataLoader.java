@@ -1,5 +1,6 @@
 import java.io.*;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Scanner;
 
 public class DataLoader {
@@ -36,7 +37,14 @@ public class DataLoader {
                     Instructor instructor = new Instructor(parts[0], parts[1]);
 
                     loadTime(parts[2], instructor.unavailable);
-                    loadTime(parts[3], instructor.preferred);
+
+                    if (parts[3].isBlank()) {
+                        for (boolean[] day : instructor.preferred) {
+                            Arrays.fill(day, true);
+                        }
+                    } else {
+                        loadTime(parts[3], instructor.preferred);
+                    }
 
                     instructors.add(instructor);
 
@@ -232,13 +240,11 @@ public class DataLoader {
 
                 boolean mandatory = parts[3].equals("MANDATORY");
 
-                if (mandatory) {
-                    try {
-                        applyRequest(course, parts[1], parts[2]);
-                    } catch (IllegalArgumentException e) {
-                        System.out.println("Invalid request: " + line);
-                        continue;
-                    }
+                try {
+                    applyRequest(course, parts[1], parts[2], mandatory);
+                } catch (IllegalArgumentException e) {
+                    System.out.println("Invalid request: " + line);
+                    continue;
                 }
 
                 requests.add(new SpecialRequest(
@@ -252,7 +258,7 @@ public class DataLoader {
         }
     }
 
-    private void applyRequest(Course course, String type, String value) {
+    private void applyRequest(Course course, String type, String value, boolean mandatory) {
         if (type.equals("TIME")) {
             if (course.blocks.isEmpty()) {
                 throw new IllegalArgumentException();
@@ -275,7 +281,11 @@ public class DataLoader {
                 throw new IllegalArgumentException();
             }
 
-            block.fixedTime = time;
+            if (mandatory) {
+                block.fixedTime = time;
+            } else {
+                block.preferredTime = time;
+            }
 
         } else if (type.equals("ROOM")) {
             Room room = findRoom(value);
@@ -289,7 +299,11 @@ public class DataLoader {
 
             for (Block block : course.blocks) {
                 if (block.type.equals(blockType)) {
-                    block.fixedRoom = room;
+                    if (mandatory) {
+                        block.fixedRoom = room;
+                    } else {
+                        block.preferredRoom = room;
+                    }
                     found = true;
                 }
             }
@@ -297,6 +311,9 @@ public class DataLoader {
             if (!found) {
                 throw new IllegalArgumentException();
             }
+
+        } else if (type.equals("LAB_BEFORE_THEORY")) {
+            course.labBeforeTheory = true;
 
         } else {
             throw new IllegalArgumentException();
