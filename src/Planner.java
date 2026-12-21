@@ -29,17 +29,16 @@ public class Planner {
 
         for (Block block : blocks) {
             block.place(-1, -1, null);
-            block.problem = search(block, data.rooms);
+            String reason = search(block, data.rooms);
 
             if (!block.isPlaced()) {
+                block.problem = reason;
                 System.out.printf("  [FAIL] %-10s %s%n", block.name(), block.problem);
                 unscheduled++;
                 continue;
             }
 
             System.out.printf("  [OK]   %-10s %s  %s%n", block.name(), block.time(), block.room.id);
-            ArrayList<String> soft = softProblems(block, block.day, block.startHour, block.room);
-            block.problem = soft.isEmpty() ? null : String.join(", ", soft);
 
             if (block.problem != null) {
                 System.out.printf("  [WARN] %-10s %s%n", block.name(), block.problem);
@@ -51,16 +50,6 @@ public class Planner {
         System.out.println("SUMMARY  Scheduled: " + plan.blocks.size()
                 + " | Unscheduled: " + unscheduled + " | Warnings: " + warnings);
         System.out.println("--------------------------------------------------");
-
-        if (unscheduled > 0) {
-            System.out.println("=== UNSCHEDULED SESSIONS ===");
-            for (Block block : blocks) {
-                if (!block.isPlaced()) {
-                    System.out.println("  " + block.name() + " (year " + block.course.year
-                            + ", " + block.hours + " h): " + block.problem);
-                }
-            }
-        }
     }
 
     private String search(Block block, ArrayList<Room> rooms) {
@@ -96,9 +85,36 @@ public class Planner {
             return reason;
         }
 
-        block.place(bestDay, bestHour, bestRoom);
-        plan.add(block);
+        assign(block, bestDay, bestHour, bestRoom);
         return null;
+    }
+
+    public String move(Block block, int day, int hour, Room room) {
+        plan.blocks.remove(block);
+        String problem = checkHardConstraints(block, day, hour, room);
+
+        if (problem != null) {
+            if (block.isPlaced()) {
+                plan.add(block);
+            }
+            return problem;
+        }
+
+        assign(block, day, hour, room);
+        return null;
+    }
+
+    public void remove(Block block) {
+        plan.blocks.remove(block);
+        block.place(-1, -1, null);
+        block.problem = "removed by the coordinator";
+    }
+
+    private void assign(Block block, int day, int hour, Room room) {
+        block.place(day, hour, room);
+        plan.add(block);
+        ArrayList<String> soft = softProblems(block, day, hour, room);
+        block.problem = soft.isEmpty() ? null : String.join(", ", soft);
     }
 
     public String checkHardConstraints(Block block, int day, int hour, Room room) {
