@@ -5,6 +5,8 @@ public class Block {
     Room room;
     int day = -1;
     int startHour = -1;
+    boolean[][] fixedTime;
+    Room fixedRoom;
 
     public Block(Course course, String type, int hours) {
         this.course = course;

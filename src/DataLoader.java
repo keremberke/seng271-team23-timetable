@@ -232,6 +232,15 @@ public class DataLoader {
 
                 boolean mandatory = parts[3].equals("MANDATORY");
 
+                if (mandatory) {
+                    try {
+                        applyRequest(course, parts[1], parts[2]);
+                    } catch (IllegalArgumentException e) {
+                        System.out.println("Invalid request: " + line);
+                        continue;
+                    }
+                }
+
                 requests.add(new SpecialRequest(
                         course, parts[1], parts[2], mandatory));
             }
@@ -241,6 +250,66 @@ public class DataLoader {
         } catch (FileNotFoundException e) {
             System.out.println("Constraints file not found.");
         }
+    }
+
+    private void applyRequest(Course course, String type, String value) {
+        if (type.equals("TIME")) {
+            if (course.blocks.isEmpty()) {
+                throw new IllegalArgumentException();
+            }
+
+            Block block = course.blocks.get(0);
+            boolean[][] time = new boolean[5][8];
+            loadTime(value, time);
+
+            int hours = 0;
+            for (boolean[] day : time) {
+                for (boolean hour : day) {
+                    if (hour) {
+                        hours++;
+                    }
+                }
+            }
+
+            if (hours != block.hours) {
+                throw new IllegalArgumentException();
+            }
+
+            block.fixedTime = time;
+
+        } else if (type.equals("ROOM")) {
+            Room room = findRoom(value);
+
+            if (room == null) {
+                throw new IllegalArgumentException();
+            }
+
+            String blockType = room.type.equalsIgnoreCase("Laboratory") ? "Lab" : "Theory";
+            boolean found = false;
+
+            for (Block block : course.blocks) {
+                if (block.type.equals(blockType)) {
+                    block.fixedRoom = room;
+                    found = true;
+                }
+            }
+
+            if (!found) {
+                throw new IllegalArgumentException();
+            }
+
+        } else {
+            throw new IllegalArgumentException();
+        }
+    }
+
+    private Room findRoom(String id) {
+        for (Room room : rooms) {
+            if (room.id.equals(id)) {
+                return room;
+            }
+        }
+        return null;
     }
 
     private Course findCourse(String code) {

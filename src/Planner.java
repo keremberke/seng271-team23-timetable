@@ -8,40 +8,55 @@ public class Planner {
         ArrayList<String> unplaced = new ArrayList<>();
         plan = new WeeklyPlan();
 
-        System.out.println("=== AUTOMATIC TIMETABLE GENERATION ===");
-
+        ArrayList<Block> order = new ArrayList<>();
         for (Course course : data.courses) {
             for (Block block : course.blocks) {
-                block.place(-1, -1, null);
-                String name = course.code + "-" + block.type.charAt(0);
-                String reason = "no suitable room for " + course.students + " students";
+                if (block.fixedTime != null) {
+                    order.add(block);
+                }
+            }
+        }
+        for (Course course : data.courses) {
+            for (Block block : course.blocks) {
+                if (block.fixedTime == null) {
+                    order.add(block);
+                }
+            }
+        }
 
-                for (int day = 0; day < 5 && !block.isPlaced(); day++) {
-                    for (int hour = 9; hour + block.hours <= 17 && !block.isPlaced(); hour++) {
-                        for (Room room : data.rooms) {
-                            String problem = checkHardConstraints(block, day, hour, room);
+        System.out.println("=== AUTOMATIC TIMETABLE GENERATION ===");
 
-                            if (problem == null) {
-                                block.place(day, hour, room);
-                                plan.add(block);
-                                break;
-                            }
+        for (Block block : order) {
+            Course course = block.course;
+            block.place(-1, -1, null);
+            String name = course.code + "-" + block.type.charAt(0);
+            String reason = "no suitable room for " + course.students + " students";
 
-                            if (room.isSuitableFor(block)) {
-                                reason = problem;
-                            }
+            for (int day = 0; day < 5 && !block.isPlaced(); day++) {
+                for (int hour = 9; hour + block.hours <= 17 && !block.isPlaced(); hour++) {
+                    for (Room room : data.rooms) {
+                        String problem = checkHardConstraints(block, day, hour, room);
+
+                        if (problem == null) {
+                            block.place(day, hour, room);
+                            plan.add(block);
+                            break;
+                        }
+
+                        if (room.isSuitableFor(block) && followsRequest(block, day, hour, room)) {
+                            reason = problem;
                         }
                     }
                 }
+            }
 
-                if (block.isPlaced()) {
-                    System.out.printf("  [OK]   %-10s %s %02d:00-%02d:00  %s%n", name,
-                            days[block.day], block.startHour,
-                            block.startHour + block.hours, block.room.id);
-                } else {
-                    System.out.printf("  [FAIL] %-10s %s%n", name, reason);
-                    unplaced.add(name + " (year " + course.year + ", " + block.hours + " h): " + reason);
-                }
+            if (block.isPlaced()) {
+                System.out.printf("  [OK]   %-10s %s %02d:00-%02d:00  %s%n", name,
+                        days[block.day], block.startHour,
+                        block.startHour + block.hours, block.room.id);
+            } else {
+                System.out.printf("  [FAIL] %-10s %s%n", name, reason);
+                unplaced.add(name + " (year " + course.year + ", " + block.hours + " h): " + reason);
             }
         }
 
@@ -63,6 +78,10 @@ public class Planner {
             return "HC-04 outside working hours";
         }
 
+        if (!followsRequest(block, day, hour, room)) {
+            return "HC-08 " + block.course.code + " has a fixed time or room";
+        }
+
         if (!room.isSuitableFor(block)) {
             return "HC-05/HC-06 room " + room.id + " is too small or the wrong type";
         }
@@ -78,5 +97,23 @@ public class Planner {
         }
 
         return plan.hasConflict(block, day, hour, room);
+    }
+
+    private boolean followsRequest(Block block, int day, int hour, Room room) {
+        if (block.fixedRoom != null && room != block.fixedRoom) {
+            return false;
+        }
+
+        if (block.fixedTime == null) {
+            return true;
+        }
+
+        for (int h = hour; h < hour + block.hours; h++) {
+            if (!block.fixedTime[day][h - 9]) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }
