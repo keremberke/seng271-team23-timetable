@@ -104,6 +104,27 @@ public class Planner {
         return null;
     }
 
+    public String freeTime(Block block) {
+        for (int day = 0; day < 5; day++) {
+            for (int hour = 9; hour + block.hours <= 17; hour++) {
+                boolean free = plan.hasConflict(block, day, hour, null) == null
+                        && followsRequest(block, block.fixedTime, null, day, hour, null);
+
+                for (int h = hour; h < hour + block.hours; h++) {
+                    if (!block.course.instructor.isAvailable(day, h)) {
+                        free = false;
+                    }
+                }
+
+                if (free) {
+                    return Block.time(day, hour, block.hours);
+                }
+            }
+        }
+
+        return null;
+    }
+
     public void remove(Block block) {
         plan.blocks.remove(block);
         block.place(-1, -1, null);

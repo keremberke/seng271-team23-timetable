@@ -1,3 +1,7 @@
+import java.io.File;
+import java.io.FileNotFoundException;
+import java.io.PrintStream;
+import java.util.ArrayList;
 import java.util.Scanner;
 
 public class Main {
@@ -16,10 +20,11 @@ public class Main {
                 System.out.println("Please enter a number from the menu.");
                 continue;
             }
-            if (choice >= 3 && choice <= 6 && planner.blocks.isEmpty()) {
+            if (choice >= 3 && choice <= 8 && planner.blocks.isEmpty()) {
                 System.out.println("Generate the timetable first.");
                 continue;
             }
+            ReportWriter writer = new ReportWriter(planner, System.out);
             switch (choice) {
                 case 1 -> {
                     loader.loadAll(folder);
@@ -36,18 +41,97 @@ public class Main {
                     System.out.print("Year group (1-4): ");
                     String year = in.nextLine().trim();
                     if (year.matches("[1-4]")) {
-                        new ReportWriter(planner).printYear(Integer.parseInt(year));
+                        writer.printYear(Integer.parseInt(year));
                     } else {
                         System.out.println("Year must be 1, 2, 3 or 4.");
                     }
                 }
-                case 4 -> new ReportWriter(planner).printAll();
-                case 5 -> new ReportWriter(planner).printUnscheduled(loader.rooms);
+                case 4 -> writer.printAll();
+                case 5 -> writer.printUnscheduled(loader.rooms);
                 case 6 -> modify(in, planner, loader);
+                case 7 -> classroomRequest(in, planner, loader, writer);
+                case 8 -> saveTimetable(planner, loader);
                 case 0 -> System.out.println("Goodbye.");
                 default -> System.out.println("Unknown option: " + choice);
             }
         }
+    }
+
+    private static void classroomRequest(Scanner in, Planner planner, DataLoader loader,
+                                         ReportWriter writer) {
+        System.out.println("=== CLASSROOM REQUEST ===");
+        ArrayList<Block> noRoom = new ArrayList<>();
+
+        for (Block block : planner.blocks) {
+            if (!block.isPlaced() && !writer.hasRoom(block, loader.rooms)) {
+                noRoom.add(block);
+            }
+        }
+
+        if (noRoom.isEmpty()) {
+            System.out.println("Every session has a suitable room.");
+            return;
+        }
+
+        System.out.println("Sessions without a suitable room:");
+        for (int i = 0; i < noRoom.size(); i++) {
+            Block block = noRoom.get(i);
+            System.out.printf("  %d. %s  (Year %d, %d students, %s, %d h)%n", i + 1,
+                    block.name(), block.course.year, block.course.students,
+                    block.roomType(), block.hours);
+        }
+
+        System.out.print("Select a session: ");
+        int choice;
+        try {
+            choice = Integer.parseInt(in.nextLine().trim());
+        } catch (NumberFormatException e) {
+            choice = 0;
+        }
+
+        if (choice < 1 || choice > noRoom.size()) {
+            System.out.println("Invalid choice.");
+            return;
+        }
+
+        Block block = noRoom.get(choice - 1);
+        String time = planner.freeTime(block);
+        System.out.println("Suggested time (year group and instructor both free): "
+                + (time == null ? "none" : time));
+
+        String email = writer.email(block, time);
+        System.out.println("------------------- EMAIL DRAFT -------------------");
+        System.out.print(email);
+        System.out.println("---------------------------------------------------");
+        System.out.print("Save this email to a file? (y/n): ");
+
+        if (in.nextLine().trim().equalsIgnoreCase("y")) {
+            String name = "classroom_request_" + block.course.code + ".txt";
+            try (PrintStream file = openOutput(name)) {
+                file.print(email);
+                System.out.println("Saved to output/" + name);
+            } catch (FileNotFoundException e) {
+                System.out.println("Could not save output/" + name);
+            }
+        }
+    }
+
+    private static void saveTimetable(Planner planner, DataLoader loader) {
+        try (PrintStream file = openOutput("timetable.txt")) {
+            ReportWriter writer = new ReportWriter(planner, file);
+            for (int year = 1; year <= 4; year++) {
+                writer.printYear(year);
+            }
+            writer.printUnscheduled(loader.rooms);
+            System.out.println("Saved to output/timetable.txt");
+        } catch (FileNotFoundException e) {
+            System.out.println("Could not save output/timetable.txt");
+        }
+    }
+
+    private static PrintStream openOutput(String name) throws FileNotFoundException {
+        new File("output").mkdirs();
+        return new PrintStream("output/" + name);
     }
 
     private static void modify(Scanner in, Planner planner, DataLoader loader) {
@@ -135,6 +219,8 @@ public class Main {
         System.out.println(" 4. View all scheduled sessions");
         System.out.println(" 5. View unscheduled sessions and warnings");
         System.out.println(" 6. Modify / remove an assignment");
+        System.out.println(" 7. Generate classroom request email");
+        System.out.println(" 8. Save timetable to file");
         System.out.println(" 0. Exit");
         System.out.print("Select an option: ");
     }

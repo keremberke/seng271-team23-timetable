@@ -15,18 +15,6 @@ public class Room {
     }
 
     public boolean isSuitableFor(Block block) {
-        if (capacity < block.course.students) {
-            return false;
-        }
-
-        if (block.type.equalsIgnoreCase("Theory")) {
-            return type.equalsIgnoreCase("Classroom");
-        }
-
-        if (block.type.equalsIgnoreCase("Lab")) {
-            return type.equalsIgnoreCase("Laboratory");
-        }
-
-        return false;
+        return capacity >= block.course.students && type.equalsIgnoreCase(block.roomType());
     }
 }

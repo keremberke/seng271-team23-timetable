@@ -294,11 +294,10 @@ public class DataLoader {
                 throw new IllegalArgumentException();
             }
 
-            String blockType = room.type.equalsIgnoreCase("Laboratory") ? "Lab" : "Theory";
             boolean found = false;
 
             for (Block block : course.blocks) {
-                if (block.type.equals(blockType)) {
+                if (room.type.equalsIgnoreCase(block.roomType())) {
                     if (mandatory) {
                         block.fixedRoom = room;
                     } else {

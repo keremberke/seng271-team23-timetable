@@ -34,6 +34,14 @@ public class Block {
     }
 
     public String time() {
+        return time(day, startHour, hours);
+    }
+
+    public static String time(int day, int startHour, int hours) {
         return String.format("%s %02d:00-%02d:00", DAYS[day], startHour, startHour + hours);
+    }
+
+    public String roomType() {
+        return type.equals("Lab") ? "Laboratory" : "Classroom";
     }
 }
