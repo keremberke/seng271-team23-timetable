@@ -320,7 +320,7 @@ public class DataLoader {
         }
     }
 
-    private Room findRoom(String id) {
+    public Room findRoom(String id) {
         for (Room room : rooms) {
             if (room.id.equals(id)) {
                 return room;
