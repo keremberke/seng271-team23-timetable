@@ -101,6 +101,7 @@ public class Planner {
         }
 
         assign(block, day, hour, room);
+        refreshWarnings();
         return null;
     }
 
@@ -129,6 +130,7 @@ public class Planner {
         plan.blocks.remove(block);
         block.place(-1, -1, null);
         block.problem = "removed by the coordinator";
+        refreshWarnings();
     }
 
     private void assign(Block block, int day, int hour, Room room) {
@@ -136,6 +138,14 @@ public class Planner {
         plan.add(block);
         ArrayList<String> soft = softProblems(block, day, hour, room);
         block.problem = soft.isEmpty() ? null : String.join(", ", soft);
+    }
+
+    private void refreshWarnings() {
+        for (Block block : plan.blocks) {
+            ArrayList<String> soft = softProblems(
+                    block, block.day, block.startHour, block.room);
+            block.problem = soft.isEmpty() ? null : String.join(", ", soft);
+        }
     }
 
     public String checkHardConstraints(Block block, int day, int hour, Room room) {
@@ -171,7 +181,7 @@ public class Planner {
 
         if (block != theory && theory.isPlaced() && !course.labBeforeTheory
                 && (day < theory.day
-                || day == theory.day && hour < theory.startHour + theory.hours)) {
+                        || day == theory.day && hour < theory.startHour + theory.hours)) {
             problems.add("SC-01 lab is before the theory session");
         }
 
@@ -190,7 +200,7 @@ public class Planner {
     }
 
     private boolean followsRequest(Block block, boolean[][] time, Room wanted,
-                                   int day, int hour, Room room) {
+            int day, int hour, Room room) {
         if (wanted != null && room != wanted) {
             return false;
         }
