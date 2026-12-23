@@ -1,7 +1,10 @@
-import java.io.*;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Scanner;
+import java.util.Locale;
 
 public class DataLoader {
     ArrayList<Course> courses = new ArrayList<>();
@@ -21,17 +24,51 @@ public class DataLoader {
         loadRequests(folder + "/constraints.txt");
     }
 
+    private ArrayList<String> readLines(String path, String header) throws IOException {
+        String text = new String(Files.readAllBytes(Path.of(path)), StandardCharsets.UTF_8);
+        ArrayList<String> lines = new ArrayList<>();
+
+        for (String line : text.replace("﻿", "").split("\\R")) {
+            if (!line.isBlank()) {
+                lines.add(line);
+            }
+        }
+
+        if (header != null && !lines.isEmpty()
+                && fields(lines.get(0))[0].equalsIgnoreCase(header)) {
+            lines.remove(0);
+        }
+
+        return lines;
+    }
+
+    private String[] fields(String line) {
+        String[] parts = line.split(",", -1);
+        for (int i = 0; i < parts.length; i++) {
+            parts[i] = parts[i].trim();
+        }
+        return parts;
+    }
+
+    private void invalid(String record, String line, IllegalArgumentException e) {
+        System.out.println("Invalid " + record + " record: " + line
+                + (e.getMessage() == null ? "" : " (" + e.getMessage() + ")"));
+    }
+
     private void loadInstructors(String path) {
-        try (Scanner sc = new Scanner(new File(path))) {
-            while (sc.hasNextLine()) {
-                String line = sc.nextLine();
-                String[] parts = line.split(",", -1);
+        try {
+            for (String line : readLines(path, null)) {
+                String[] parts = fields(line);
 
                 try {
                     if (parts.length != 4
                             || parts[0].isBlank()
                             || parts[1].isBlank()) {
                         throw new IllegalArgumentException();
+                    }
+
+                    if (findInstructor(parts[0]) != null) {
+                        throw new IllegalArgumentException("duplicate id " + parts[0]);
                     }
 
                     Instructor instructor = new Instructor(parts[0], parts[1]);
@@ -49,13 +86,13 @@ public class DataLoader {
                     instructors.add(instructor);
 
                 } catch (IllegalArgumentException e) {
-                    System.out.println("Invalid instructor record: " + line);
+                    invalid("instructor", line, e);
                 }
             }
 
             System.out.println(instructors.size() + " instructors loaded.");
 
-        } catch (FileNotFoundException e) {
+        } catch (IOException e) {
             System.out.println("Instructor file not found.");
         }
     }
@@ -65,48 +102,45 @@ public class DataLoader {
             return;
         }
 
-        String[] parts = value.split(" ");
+        for (String range : value.split(";")) {
+            String[] parts = range.trim().split("\\s+");
 
-        if (parts.length != 2) {
-            throw new IllegalArgumentException();
-        }
+            if (parts.length != 2) {
+                throw new IllegalArgumentException("invalid time " + range.trim());
+            }
 
-        int day = switch (parts[0]) {
-            case "MON" -> 0;
-            case "TUE" -> 1;
-            case "WED" -> 2;
-            case "THU" -> 3;
-            case "FRI" -> 4;
-            default -> throw new IllegalArgumentException();
-        };
+            int day = switch (parts[0].toUpperCase(Locale.ROOT)) {
+                case "MON" -> 0;
+                case "TUE" -> 1;
+                case "WED" -> 2;
+                case "THU" -> 3;
+                case "FRI" -> 4;
+                default -> throw new IllegalArgumentException("invalid time " + range.trim());
+            };
 
-        String[] hours = parts[1].split("-");
+            String[] hours = parts[1].split("-");
 
-        if (hours.length != 2) {
-            throw new IllegalArgumentException();
-        }
+            if (hours.length != 2) {
+                throw new IllegalArgumentException("invalid time " + range.trim());
+            }
 
-        int start = Integer.parseInt(hours[0]);
-        int end = Integer.parseInt(hours[1]);
+            int start = Integer.parseInt(hours[0]);
+            int end = Integer.parseInt(hours[1]);
 
-        if (start < 9 || end > 17 || start >= end) {
-            throw new IllegalArgumentException();
-        }
+            if (start < 9 || end > 17 || start >= end) {
+                throw new IllegalArgumentException("invalid time " + range.trim());
+            }
 
-        for (int hour = start; hour < end; hour++) {
-            times[day][hour - 9] = true;
+            for (int hour = start; hour < end; hour++) {
+                times[day][hour - 9] = true;
+            }
         }
     }
 
     private void loadRooms(String path) {
-        try (Scanner sc = new Scanner(new File(path))) {
-            if (sc.hasNextLine()) {
-                sc.nextLine();
-            }
-
-            while (sc.hasNextLine()) {
-                String line = sc.nextLine();
-                String[] parts = line.split(",", -1);
+        try {
+            for (String line : readLines(path, "id")) {
+                String[] parts = fields(line);
 
                 try {
                     if (parts.length != 4) {
@@ -126,6 +160,10 @@ public class DataLoader {
                         throw new IllegalArgumentException();
                     }
 
+                    if (findRoom(id) != null) {
+                        throw new IllegalArgumentException("duplicate id " + id);
+                    }
+
                     Room room = new Room(id, type, capacity);
 
                     loadTime(parts[3], room.unavailable);
@@ -133,26 +171,21 @@ public class DataLoader {
                     rooms.add(room);
 
                 } catch (IllegalArgumentException e) {
-                    System.out.println("Invalid room record: " + line);
+                    invalid("room", line, e);
                 }
             }
 
             System.out.println(rooms.size() + " rooms loaded.");
 
-        } catch (FileNotFoundException e) {
+        } catch (IOException e) {
             System.out.println("Room file not found.");
         }
     }
 
     private void loadCourses(String path) {
-        try (Scanner sc = new Scanner(new File(path))) {
-            if (sc.hasNextLine()) {
-                sc.nextLine();
-            }
-
-            while (sc.hasNextLine()) {
-                String line = sc.nextLine();
-                String[] parts = line.split(",");
+        try {
+            for (String line : readLines(path, "code")) {
+                String[] parts = fields(line);
 
                 try {
                     if (parts.length != 7) {
@@ -162,7 +195,11 @@ public class DataLoader {
                     Instructor instructor = findInstructor(parts[3]);
 
                     if (instructor == null) {
-                        throw new IllegalArgumentException();
+                        throw new IllegalArgumentException("unknown instructor " + parts[3]);
+                    }
+
+                    if (findCourse(parts[0]) != null) {
+                        throw new IllegalArgumentException("duplicate code " + parts[0]);
                     }
 
                     Course course = new Course(
@@ -176,8 +213,9 @@ public class DataLoader {
 
                     if (course.year < 1 || course.year > 4
                             || course.students <= 0
-                            || course.theoryHours < 0
-                            || course.labHours < 0) {
+                            || course.theoryHours < 0 || course.theoryHours > 8
+                            || course.labHours < 0 || course.labHours > 8
+                            || course.theoryHours + course.labHours == 0) {
                         throw new IllegalArgumentException();
                     }
 
@@ -194,13 +232,13 @@ public class DataLoader {
                     courses.add(course);
 
                 } catch (IllegalArgumentException e) {
-                    System.out.println("Invalid course record: " + line);
+                    invalid("course", line, e);
                 }
             }
 
             System.out.println(courses.size() + " courses loaded.");
 
-        } catch (FileNotFoundException e) {
+        } catch (IOException e) {
             System.out.println("Course file not found.");
         }
     }
@@ -215,10 +253,9 @@ public class DataLoader {
     }
 
     private void loadRequests(String path) {
-        try (Scanner sc = new Scanner(new File(path))) {
-            while (sc.hasNextLine()) {
-                String line = sc.nextLine();
-                String[] parts = line.split(",", -1);
+        try {
+            for (String line : readLines(path, null)) {
+                String[] parts = fields(line);
 
                 if (parts.length != 4) {
                     System.out.println("Invalid request: " + line);
@@ -253,31 +290,34 @@ public class DataLoader {
 
             System.out.println(requests.size() + " requests loaded.");
 
-        } catch (FileNotFoundException e) {
+        } catch (IOException e) {
             System.out.println("Constraints file not found.");
         }
     }
 
     private void applyRequest(Course course, String type, String value, boolean mandatory) {
         if (type.equals("TIME")) {
-            if (course.blocks.isEmpty()) {
-                throw new IllegalArgumentException();
-            }
-
-            Block block = course.blocks.get(0);
             boolean[][] time = new boolean[5][8];
             loadTime(value, time);
 
             int hours = 0;
             for (boolean[] day : time) {
+                int run = 0;
                 for (boolean hour : day) {
-                    if (hour) {
-                        hours++;
-                    }
+                    run = hour ? run + 1 : 0;
+                    hours = Math.max(hours, run);
                 }
             }
 
-            if (hours != block.hours) {
+            Block block = null;
+            for (Block b : course.blocks) {
+                boolean[][] current = mandatory ? b.fixedTime : b.preferredTime;
+                if (block == null && current == null && b.hours <= hours) {
+                    block = b;
+                }
+            }
+
+            if (block == null) {
                 throw new IllegalArgumentException();
             }
 

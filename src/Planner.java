@@ -10,6 +10,7 @@ public class Planner {
 
         for (Course course : data.courses) {
             for (Block block : course.blocks) {
+                block.place(-1, -1, null);
                 if (block.fixedTime != null) {
                     blocks.add(block);
                 }
@@ -28,7 +29,6 @@ public class Planner {
         int warnings = 0;
 
         for (Block block : blocks) {
-            block.place(-1, -1, null);
             String reason = search(block, data.rooms);
 
             if (!block.isPlaced()) {
@@ -73,7 +73,7 @@ public class Planner {
                             bestRoom = room;
                             bestCount = count;
                         }
-                    } else if (room.isSuitableFor(block)
+                    } else if ((room.isSuitableFor(block) || room == block.fixedRoom)
                             && followsRequest(block, block.fixedTime, block.fixedRoom, day, hour, room)) {
                         reason = problem;
                     }
@@ -126,6 +126,24 @@ public class Planner {
         return null;
     }
 
+    public boolean needsRoom(Block block, ArrayList<Room> rooms) {
+        if (block.isPlaced() || block.fixedRoom != null || freeTime(block) == null) {
+            return false;
+        }
+
+        for (int day = 0; day < 5; day++) {
+            for (int hour = 9; hour + block.hours <= 17; hour++) {
+                for (Room room : rooms) {
+                    if (checkHardConstraints(block, day, hour, room) == null) {
+                        return false;
+                    }
+                }
+            }
+        }
+
+        return true;
+    }
+
     public void remove(Block block) {
         plan.blocks.remove(block);
         block.place(-1, -1, null);
@@ -149,7 +167,7 @@ public class Planner {
     }
 
     public String checkHardConstraints(Block block, int day, int hour, Room room) {
-        if (hour < 9 || hour + block.hours > 17) {
+        if (hour < 9 || hour > 17 - block.hours) {
             return "HC-04 outside working hours";
         }
 
@@ -177,12 +195,22 @@ public class Planner {
     public ArrayList<String> softProblems(Block block, int day, int hour, Room room) {
         ArrayList<String> problems = new ArrayList<>();
         Course course = block.course;
-        Block theory = course.blocks.get(0);
 
-        if (block != theory && theory.isPlaced() && !course.labBeforeTheory
-                && (day < theory.day
-                        || day == theory.day && hour < theory.startHour + theory.hours)) {
-            problems.add("SC-01 lab is before the theory session");
+        if (course.blocks.size() == 2 && !course.labBeforeTheory) {
+            Block theory = course.blocks.get(0);
+            Block lab = course.blocks.get(1);
+            Block other = block == theory ? lab : theory;
+
+            if (other.isPlaced()) {
+                int start = day * 24 + hour;
+                int otherStart = other.day * 24 + other.startHour;
+                int labStart = block == lab ? start : otherStart;
+                int theoryEnd = (block == theory ? start : otherStart) + theory.hours;
+
+                if (labStart < theoryEnd) {
+                    problems.add("SC-01 lab is before the theory session");
+                }
+            }
         }
 
         if (!followsRequest(block, block.preferredTime, block.preferredRoom, day, hour, room)) {

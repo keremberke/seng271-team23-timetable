@@ -13,7 +13,7 @@ public class Main {
         int choice = -1;
         while (choice != 0) {
             printMenu();
-            String line = in.nextLine().trim();
+            String line = ask(in, "Select an option: ");
             try {
                 choice = Integer.parseInt(line);
             } catch (NumberFormatException e) {
@@ -38,8 +38,7 @@ public class Main {
                     }
                 }
                 case 3 -> {
-                    System.out.print("Year group (1-4): ");
-                    String year = in.nextLine().trim();
+                    String year = ask(in, "Year group (1-4): ");
                     if (year.matches("[1-4]")) {
                         writer.printYear(Integer.parseInt(year));
                     } else {
@@ -63,7 +62,7 @@ public class Main {
         ArrayList<Block> noRoom = new ArrayList<>();
 
         for (Block block : planner.blocks) {
-            if (!block.isPlaced() && !writer.hasRoom(block, loader.rooms)) {
+            if (planner.needsRoom(block, loader.rooms)) {
                 noRoom.add(block);
             }
         }
@@ -81,10 +80,9 @@ public class Main {
                     block.roomType(), block.hours);
         }
 
-        System.out.print("Select a session: ");
         int choice;
         try {
-            choice = Integer.parseInt(in.nextLine().trim());
+            choice = Integer.parseInt(ask(in, "Select a session: "));
         } catch (NumberFormatException e) {
             choice = 0;
         }
@@ -103,10 +101,8 @@ public class Main {
         System.out.println("------------------- EMAIL DRAFT -------------------");
         System.out.print(email);
         System.out.println("---------------------------------------------------");
-        System.out.print("Save this email to a file? (y/n): ");
-
-        if (in.nextLine().trim().equalsIgnoreCase("y")) {
-            String name = "classroom_request_" + block.course.code + ".txt";
+        if (ask(in, "Save this email to a file? (y/n): ").equalsIgnoreCase("y")) {
+            String name = "classroom_request_" + block.name() + ".txt";
             try (PrintStream file = openOutput(name)) {
                 file.print(email);
                 System.out.println("Saved to output/" + name);
@@ -136,8 +132,7 @@ public class Main {
 
     private static void modify(Scanner in, Planner planner, DataLoader loader) {
         System.out.println("=== MODIFY AN ASSIGNMENT ===");
-        System.out.print("Session to modify (e.g. SENG203-L): ");
-        String name = in.nextLine().trim();
+        String name = ask(in, "Session to modify (e.g. SENG203-L): ");
         Block block = null;
 
         for (Block b : planner.blocks) {
@@ -153,12 +148,15 @@ public class Main {
 
         System.out.println("Current assignment: "
                 + (block.isPlaced() ? block.time() + "  " + block.room.id : "not scheduled"));
-        System.out.print("New day (Mon-Fri), or R to remove: ");
-        String dayText = in.nextLine().trim();
+        String dayText = ask(in, "New day (Mon-Fri), or R to remove: ");
 
         if (dayText.equalsIgnoreCase("R")) {
-            planner.remove(block);
-            System.out.println("Assignment removed: " + block.name());
+            if (block.isPlaced()) {
+                planner.remove(block);
+                System.out.println("Assignment removed: " + block.name());
+            } else {
+                System.out.println(block.name() + " is not scheduled.");
+            }
             return;
         }
 
@@ -174,17 +172,15 @@ public class Main {
             return;
         }
 
-        System.out.print("New start hour (9-16): ");
         int hour;
         try {
-            hour = Integer.parseInt(in.nextLine().trim());
+            hour = Integer.parseInt(ask(in, "New start hour (9-16): "));
         } catch (NumberFormatException e) {
             System.out.println("Hour must be a number.");
             return;
         }
 
-        System.out.print("New room: ");
-        String roomId = in.nextLine().trim();
+        String roomId = ask(in, "New room: ");
         Room room = loader.findRoom(roomId);
 
         if (room == null) {
@@ -209,6 +205,16 @@ public class Main {
                 + block.time() + "  " + room.id);
     }
 
+    private static String ask(Scanner in, String prompt) {
+        System.out.print(prompt);
+        if (!in.hasNextLine()) {
+            System.out.println();
+            System.out.println("Input ended. Goodbye.");
+            System.exit(0);
+        }
+        return in.nextLine().trim();
+    }
+
     private static void printMenu() {
         System.out.println("==================================================");
         System.out.println(" DEPARTMENT COURSE TIMETABLE MANAGEMENT SYSTEM");
@@ -222,6 +228,5 @@ public class Main {
         System.out.println(" 7. Generate classroom request email");
         System.out.println(" 8. Save timetable to file");
         System.out.println(" 0. Exit");
-        System.out.print("Select an option: ");
     }
 }
