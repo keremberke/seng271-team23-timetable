@@ -89,7 +89,7 @@ public class ReportWriter {
                 out.printf("%-3d %-10s %-5d %-6d %-9d %-11s %s%n",
                         count, block.name(), block.course.year, block.hours,
                         block.course.students,
-                        hasRoom(block, rooms) ? "CONSTRAINT" : "NO ROOM", block.problem);
+                        planner.needsRoom(block, rooms) ? "NO ROOM" : "CONSTRAINT", block.problem);
             }
         }
 
@@ -114,15 +114,6 @@ public class ReportWriter {
         if (count == 0) {
             out.println("No warnings.");
         }
-    }
-
-    public boolean hasRoom(Block block, ArrayList<Room> rooms) {
-        for (Room room : rooms) {
-            if (room.isSuitableFor(block)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     public String email(Block block, String time) {

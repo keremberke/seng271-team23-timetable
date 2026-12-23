@@ -10,6 +10,7 @@ public class Planner {
 
         for (Course course : data.courses) {
             for (Block block : course.blocks) {
+                block.place(-1, -1, null);
                 if (block.fixedTime != null) {
                     blocks.add(block);
                 }
@@ -28,7 +29,6 @@ public class Planner {
         int warnings = 0;
 
         for (Block block : blocks) {
-            block.place(-1, -1, null);
             String reason = search(block, data.rooms);
 
             if (!block.isPlaced()) {
@@ -126,6 +126,24 @@ public class Planner {
         return null;
     }
 
+    public boolean needsRoom(Block block, ArrayList<Room> rooms) {
+        if (block.isPlaced() || block.fixedRoom != null || freeTime(block) == null) {
+            return false;
+        }
+
+        for (int day = 0; day < 5; day++) {
+            for (int hour = 9; hour + block.hours <= 17; hour++) {
+                for (Room room : rooms) {
+                    if (checkHardConstraints(block, day, hour, room) == null) {
+                        return false;
+                    }
+                }
+            }
+        }
+
+        return true;
+    }
+
     public void remove(Block block) {
         plan.blocks.remove(block);
         block.place(-1, -1, null);
@@ -149,7 +167,7 @@ public class Planner {
     }
 
     public String checkHardConstraints(Block block, int day, int hour, Room room) {
-        if (hour < 9 || hour + block.hours > 17) {
+        if (hour < 9 || hour > 17 - block.hours) {
             return "HC-04 outside working hours";
         }
 
