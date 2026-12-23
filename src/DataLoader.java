@@ -65,36 +65,38 @@ public class DataLoader {
             return;
         }
 
-        String[] parts = value.split(" ");
+        for (String range : value.split(";")) {
+            String[] parts = range.trim().split(" ");
 
-        if (parts.length != 2) {
-            throw new IllegalArgumentException();
-        }
+            if (parts.length != 2) {
+                throw new IllegalArgumentException();
+            }
 
-        int day = switch (parts[0]) {
-            case "MON" -> 0;
-            case "TUE" -> 1;
-            case "WED" -> 2;
-            case "THU" -> 3;
-            case "FRI" -> 4;
-            default -> throw new IllegalArgumentException();
-        };
+            int day = switch (parts[0]) {
+                case "MON" -> 0;
+                case "TUE" -> 1;
+                case "WED" -> 2;
+                case "THU" -> 3;
+                case "FRI" -> 4;
+                default -> throw new IllegalArgumentException();
+            };
 
-        String[] hours = parts[1].split("-");
+            String[] hours = parts[1].split("-");
 
-        if (hours.length != 2) {
-            throw new IllegalArgumentException();
-        }
+            if (hours.length != 2) {
+                throw new IllegalArgumentException();
+            }
 
-        int start = Integer.parseInt(hours[0]);
-        int end = Integer.parseInt(hours[1]);
+            int start = Integer.parseInt(hours[0]);
+            int end = Integer.parseInt(hours[1]);
 
-        if (start < 9 || end > 17 || start >= end) {
-            throw new IllegalArgumentException();
-        }
+            if (start < 9 || end > 17 || start >= end) {
+                throw new IllegalArgumentException();
+            }
 
-        for (int hour = start; hour < end; hour++) {
-            times[day][hour - 9] = true;
+            for (int hour = start; hour < end; hour++) {
+                times[day][hour - 9] = true;
+            }
         }
     }
 
@@ -260,11 +262,6 @@ public class DataLoader {
 
     private void applyRequest(Course course, String type, String value, boolean mandatory) {
         if (type.equals("TIME")) {
-            if (course.blocks.isEmpty()) {
-                throw new IllegalArgumentException();
-            }
-
-            Block block = course.blocks.get(0);
             boolean[][] time = new boolean[5][8];
             loadTime(value, time);
 
@@ -277,7 +274,15 @@ public class DataLoader {
                 }
             }
 
-            if (hours != block.hours) {
+            Block block = null;
+            for (Block b : course.blocks) {
+                boolean[][] current = mandatory ? b.fixedTime : b.preferredTime;
+                if (block == null && current == null && b.hours <= hours) {
+                    block = b;
+                }
+            }
+
+            if (block == null) {
                 throw new IllegalArgumentException();
             }
 
