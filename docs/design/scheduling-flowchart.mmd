@@ -1,0 +1,27 @@
+flowchart TD
+    subgraph Generate["generate(data)"]
+        A([Start]) --> B["Reset plan and all assignments"]
+        B --> C["Fixed-time blocks first; remaining blocks in input order"]
+        C --> D{"Any block left?"}
+        D -->|Yes| E["Search all day / hour / room candidates"]
+        E --> F{"Best candidate found?"}
+        F -->|Yes| G["Assign; add to plan; record warnings"]
+        F -->|No| H["Keep unplaced; record failure reason"]
+        G --> D
+        H --> D
+        D -->|No| I["Print totals"]
+        I --> J([End])
+    end
+    subgraph Search["search(block, rooms)"]
+        K([Start search]) --> L["Initialize best = none; score = infinity"]
+        L --> M{"More candidates?"}
+        M -->|Yes| N["Check HC-01 to HC-09"]
+        N --> O{"All hard constraints satisfied?"}
+        O -->|Yes| P["Count soft warnings; update best only if score is lower"]
+        O -->|No| Q["Retain relevant failure reason"]
+        P --> M
+        Q --> M
+        M -->|No| R([Return best or failure reason])
+    end
+    E -. calls .-> K
+    R -. returns .-> F
