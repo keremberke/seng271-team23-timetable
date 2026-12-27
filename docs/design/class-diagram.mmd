@@ -1,80 +1,112 @@
 classDiagram
     direction TB
-
+    %% Key members of the final Java implementation (constructors and helpers omitted).
     class Main {
-        +main()
-        -printMenu()
+        +main(String[] args)$
+        -printMenu()$
+        -modify(...)$
+        -classroomRequest(...)$
+        -saveTimetable(...)$
     }
     class DataLoader {
-        -courses: ArrayList~Course~
-        -instructors: ArrayList~Instructor~
-        -rooms: ArrayList~Room~
-        -requests: ArrayList~SpecialRequest~
-        +loadAll(folder)
+        ~ArrayList~Course~ courses
+        ~ArrayList~Instructor~ instructors
+        ~ArrayList~Room~ rooms
+        ~ArrayList~SpecialRequest~ requests
+        +loadAll(String folder) void
+        +findRoom(String id) Room
+        -applyRequest(...) void
+        -loadTime(...) void
     }
     class Planner {
-        -plan: WeeklyPlan
-        +generate()
-        +checkHardConstraints(block, day, hour, room) String
+        ~WeeklyPlan plan
+        ~ArrayList~Block~ blocks
+        +generate(DataLoader data) void
+        -search(...) String
+        +checkHardConstraints(...) String
+        +softProblems(...) ArrayList~String~
+        +move(...) String
+        +remove(Block block) void
+        -refreshWarnings() void
+        +freeTime(Block block) String
+        +needsRoom(...) boolean
     }
     class ReportWriter {
-        -plan: WeeklyPlan
-        +printYear(year)
-        +save(path)
+        ~Planner planner
+        ~PrintStream out
+        +printYear(int year) void
+        +printAll() void
+        +printUnscheduled(...) void
+        +email(Block block, String time) String
     }
     class WeeklyPlan {
-        -blocks: ArrayList~Block~
-        +add(block)
-        +hasConflict(block, day, hour) boolean
+        ~ArrayList~Block~ blocks
+        +add(Block block) void
+        +hasConflict(...) String
     }
     class Course {
-        -code: String
-        -title: String
-        -year: int
-        -instructor: Instructor
-        -theoryHours: int
-        -labHours: int
-        -students: int
-        -blocks: ArrayList~Block~
+        ~String code
+        ~String title
+        ~int year
+        ~Instructor instructor
+        ~int theoryHours
+        ~int labHours
+        ~int students
+        ~boolean labBeforeTheory
+        ~ArrayList~Block~ blocks
     }
     class Block {
-        -course: Course
-        -type: char
-        -hours: int
-        -room: Room
-        -day: int
-        -startHour: int
-        +place(day, startHour, room)
+        ~Course course
+        ~String type
+        ~int hours
+        ~Room room
+        ~int day
+        ~int startHour
+        ~boolean[][] fixedTime
+        ~Room fixedRoom
+        ~boolean[][] preferredTime
+        ~Room preferredRoom
+        ~String problem
+        +place(int day, int startHour, Room room) void
         +isPlaced() boolean
+        +name() String
+        +time() String
+        +roomType() String
     }
     class Instructor {
-        -id: String
-        -name: String
-        -unavailable: boolean[][]
-        +isAvailable(day, hour) boolean
+        ~String id
+        ~String name
+        ~boolean[][] unavailable
+        ~boolean[][] preferred
+        +isAvailable(int day, int hour) boolean
+        +isPreferred(int day, int hour) boolean
     }
     class Room {
-        -id: String
-        -type: String
-        -capacity: int
-        -unavailable: boolean[][]
-        +isAvailable(day, hour) boolean
-        +isSuitableFor(block) boolean
+        ~String id
+        ~String type
+        ~int capacity
+        ~boolean[][] unavailable
+        +isAvailable(int day, int hour) boolean
+        +isSuitableFor(Block block) boolean
     }
     class SpecialRequest {
-        -course: Course
-        -type: String
-        -value: String
-        -mandatory: boolean
+        ~Course course
+        ~String type
+        ~String value
+        ~boolean mandatory
     }
-
     Main ..> DataLoader : uses
     Main ..> Planner : uses
     Main ..> ReportWriter : uses
-    Planner --> WeeklyPlan : fills
-    ReportWriter --> WeeklyPlan : reads
-    WeeklyPlan "1" o-- "*" Block : holds
-    Course "1" *-- "1..2" Block : has
-    Course "*" --> "1" Instructor : taught by
-    Block "*" --> "0..1" Room : placed in
-    SpecialRequest "*" --> "1" Course : for
+    DataLoader "1" o-- "0..*" Course : loads
+    DataLoader "1" o-- "0..*" Instructor : loads
+    DataLoader "1" o-- "0..*" Room : loads
+    DataLoader "1" o-- "0..*" SpecialRequest : loads
+    Planner "1" --> "1" WeeklyPlan : fills
+    Planner "1" o-- "0..*" Block : tracks
+    ReportWriter --> "1" Planner : reads
+    WeeklyPlan "1" o-- "0..*" Block : holds
+    Course "1" *-- "1..2" Block : contains
+    Course "0..*" --> "1" Instructor : 
+    Block --> "0..1" Room : assigned room
+    SpecialRequest "0..*" --> "1" Course : 
