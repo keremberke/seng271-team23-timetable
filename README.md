@@ -7,6 +7,12 @@ Department Course Timetable Management System, SENG 271 Team 23
 | Kerem Berke AKYÖN | keremberke   |
 | Doğuş Can KILIÇ   | kilicandogus |
 
+## Demo video
+
+[Watch the demo video on Google Drive](https://drive.google.com/file/d/1TzQDzTLcbZIywC6SKhCanNVvwBlV1w4c/view?usp=sharing)
+
+The video uses `data2`. It shows loading the data, automatic generation, the Year 3 timetable, a move rejected because the room is booked, a valid move with the updated timetable, the unscheduled sessions and a classroom request email.
+
 ## How to run
 
 Run these commands from the repository folder. Java 17 or newer is needed.
